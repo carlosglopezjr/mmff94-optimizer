@@ -199,7 +199,7 @@ In order to determint the Torsional energy we have to do a few things beforehand
 For each valid central bond sequence:
 - Be able to obtain the dihedral angle based of the atomic coordinates (Vector3D struct) 
 - map force constants based on atom type
-- Calculate sum Torsional energy of all combinations of valid central bond sequences
+- Calculate sum Torsional energy of all combinations of valid central bond
 */
 
 //Build adjacency list to determinine number of valid sequences of four bonded atoms to later calculate dihedral angles for each
@@ -290,57 +290,138 @@ double TorsionEnergy(double phi, double V1, double V2, double V3){
                 );
 }
 
+//Below is a function to lookup force constants based on atom_type 
+struct ForceFieldData {
+    std::map<std::vector<std::string>, std::vector<int>> atom_types;
+    std::map<std::vector<int>, std::vector<double>> force_constants;
+};
 
-double CalculateTorsionalEnergy(std::vector<std::array<int,4>> torsions, std::vector<Atom> atoms){
 
-        std::unordered_map<std::string, int> atom_type = {
-            {"N21", 40},
-            {"C21", 2},
-            {"N21", 28},
-            {"H311", 5},
-            {"H321", 5},
-            {"H211", 28},
-            {"H221", 28},
-            {"C31", 2},
-            {"C11",4},
-            {"C1",3},
-            {"C1 #1", 3},
-            {"O1",7},
-            {"O2 #4",6},
-            {"O2",6},
-            {"C2",1},
-            {"H1",5},
-            {"H1B", 5},
-            {"H2",5},
-            {"H2B", 5},
-            {"H3",5},
-            {"H3B",5},
-            {"C1B",3},
-            {"C1B #8", 3},
-            {"C2B",1},
-            {"O1B",7},
-            {"O2B #10",6},
-            {"O2B",6}
-        };
 
-        std::map<std::vector<int>, std::vector<double>> fconst_map = {
-            {{40,2,2,5}, {0.0, 12.0, 0.0}},
-            {{4,2,40,28},{0.0, 3.60, 0.0}},
-            {{4,2,2,5},{0.0, 12.0, 0.0}},
-            {{2,2,40,28},{0.0, 3.756, -0.530}},
-            {{3,6,1,5},{0.572, 0.0, -0.304}},
-            {{3,3,6,1},{0.0, 5.5, 0.0}},
-            {{1,6,3,7},{0.682, 7.184, -0.935}},
-            {{1,6,3,3},{0.0, 5.5, 0.0}},
-            {{7,3,3,7},{-0.26, 1.084, 0.193}},
-            {{7,3,3,6},{-0.495, 0.793, -0.318}},
-            {{6,3,3,7},{-0.495, 0.793, -0.318}},
-            {{6,3,3,6},{0.269,0.437,0.0}},
-            {{3,6,1,5},{0.572,0.0, -0.304}},
-            {{7,3,6,1},{0.682,7.184,-0.935}}
+ForceFieldData ExtractConstantsData(std::string file_path,std::string force_const, std::string energyfunction){
+    /*
+    This function constants based on atom type
+    */
 
-        }; 
+    // example file name test_molecules/01_simple/DMEOXA01.mol2
+    std::ifstream file(force_const);
+    if (!file.is_open()){
+        throw std:: runtime_error("Error: Could not open the file.");
+    }
 
+    std::string line;
+
+    //extract the molecule from the file_path
+    std::string molecule = std::filesystem::path(file_path).stem().string();
+    std::cout << "This is the molecule name: " << molecule << std::endl;
+
+
+  
+    //use while loops to get closer to target data table
+    while (std::getline(file, line)) {
+
+        //find molecule subsection
+        if (line == " New Structure Name/Conformational Index: " + molecule){
+            break;
+        }
+    }
+    if (!file) {
+    throw std::runtime_error("Molecule not found: " + molecule);
+    }
+    
+    while (std::getline(file, line)){
+        line.erase(std::remove(line.begin(), line.end(), ' '), line.end());
+        std::transform(line.begin(), line.end(), line.begin(), [] (unsigned char c) {return std::tolower(c);});
+        if(line == energyfunction){
+            std::cout << line << " " << energyfunction << std::endl;
+            break;
+        }
+    }
+
+    //skip 4 lines, data starts at line 5
+    for(int i = 0; i < 4; i ++){
+        std::getline(file, line);
+    }
+
+    //initialize atom_type map
+
+    std::map<std::vector<std::string>, std::vector<int>> atom_types;
+    std::map <std::vector<int>, std::vector<double>> force_constants;
+
+
+    while(std::getline(file, line)){
+        if (line.empty()){
+            break;
+        }
+        std:: istringstream iss(line);
+
+        std::vector<std::string> atoms;
+        std::vector<int> types;
+        std::string token;
+
+        while (atoms.size() < 4&& iss >> token){
+            if (token[0] == '#'){
+                continue;
+            }
+
+            atoms.push_back(token);
+        }
+
+        //Extract atom types, ignoring # annotations
+        while (types.size() < 4 && iss >> token){
+            if(token[0] == '#'){
+                continue;
+            }
+            types.push_back(std::stoi(token));
+        }
+
+        std::vector<double> values;
+        double value;
+        while(iss >> value){
+            values.push_back(value);
+        }
+
+        if( energyfunction == "torsional" && values.size() >=3){
+            atom_types[atoms] = types;
+
+            force_constants[types]={
+                values[values.size() - 3],
+                values[values.size() - 2],
+                values[values.size() - 1]
+            };
+        }else if (energyfunction != "torsional" && !values.empty()){
+            atom_types[atoms] = types;
+            force_constants[types] = {values.back()};
+        }
+    
+    }
+    return {atom_types,force_constants};
+}
+
+std::vector<double> ForceConstants(ForceFieldData data, std::vector<std::string> input){
+    //check original sequence
+    std::vector<int> types;
+    std::vector<double> constants;
+
+    if (data.atom_types.count(input)==0){
+        std::reverse(input.begin(), input.end());
+        std::cout << "This is the reversed sequence: " << std::endl;
+        std::cout << input[0] << " "
+        << input[1] << " "
+        << input[2] << " "
+        << input[3];
+    }
+    //Check if a match exists
+    if(data.atom_types.count(input) > 0){
+        types = data.atom_types.at(input);
+        constants = data.force_constants.at(types);
+        return constants;
+    }
+    return {};
+}
+
+
+double CalculateTorsionalEnergy(std::vector<std::array<int,4>> torsions, std::vector<Atom> atoms, std::string file_path, std::string force_const){
 
         double result = 0.0;
 
@@ -363,18 +444,61 @@ double CalculateTorsionalEnergy(std::vector<std::array<int,4>> torsions, std::ve
             
 
             //well use this vector as input to obtain our force constants
-            std::vector<int> input = {atom_type[atoms[group[0] - 1].name],
-                                    atom_type[atoms[group[1] - 1].name],
-                                    atom_type[atoms[group[2] - 1].name],
-                                    atom_type[atoms[group[3] - 1].name]
-                                    };
+            std::vector<std::string> input = {atoms[group[0] - 1].name,
+                                    atoms[group[1] - 1].name,
+                                    atoms[group[2] - 1].name,
+                                    atoms[group[3] - 1].name
 
-            std::cout << atoms[group[0] - 1].name << " "
-             << atom_type[atoms[group[1] - 1].name] << " "
-             << atom_type[atoms[group[2] - 1].name] << " "
-             << atom_type[atoms[group[3] - 1].name];
+            };
+            std::cout << "This is input: " << std::endl;
+            for(auto& v: input){
 
-             std::cout << "\n";
+                std::cout << v << " ";
+            }
+            std::cout << "\n";
+            std::cout << "\n";
+
+  
+
+            // std::cout << atoms[group[0] - 1].name << " "
+            //  << atoms[group[1] - 1].name << " "
+            //  << atoms[group[2] - 1].name << " "
+            //  << atoms[group[3] - 1].name;
+
+            //  std::cout << "\n";
+
+            ForceFieldData data = ExtractConstantsData(file_path, force_const, "torsional");
+            std::vector<double> constants = ForceConstants(data, input);
+            // //check original sequence
+            // if (data.atom_types.count(input)==0){
+            //     std::reverse(input.begin(), input.end());
+            //     std::cout << "This is the reversed sequence: " << std::endl;
+            //     std::cout << input[0] << " "
+            //     << input[1] << " "
+            //     << input[2] << " "
+            //     << input[3];
+
+            // }
+            // //Check if a match exists
+            // if(data.atom_types.count(input) > 0){
+            //     types = data.atom_types.at(input);
+            //     constants = data.force_constants.at(types);
+
+            // } else{
+            //     continue;
+            // }
+
+
+
+
+            
+            // std::cout << "whats in types: " << std::endl;
+            // for(auto& val: types){
+
+            //     std::cout << val << " ";
+            // }
+
+
 
             // std::cout << "whats in input: " << std::endl;
             // for(auto& val: input){
@@ -383,26 +507,26 @@ double CalculateTorsionalEnergy(std::vector<std::array<int,4>> torsions, std::ve
             // }
 
             //initialized force_constants vector
-            std::vector<double> force_constants;
-            std::vector<int> rev(input.rbegin(), input.rend());
+            // std::vector<double> force_constants;
+            // std::vector<int> rev(input.rbegin(), input.rend());
 
-            if (fconst_map.find(input) != fconst_map.end()){
-                std::cout << "Found original" << std::endl;
-                force_constants = fconst_map[input];
-            }
-            else if (fconst_map.find(rev) != fconst_map.end()){
-                    std::cout << "Found reversed!" << std::endl;
-                    force_constants = fconst_map[rev];
-                }
-            else{
-                continue;
-            }
-            std::cout << "\n";
+            // if (fconst_map.find(input) != fconst_map.end()){
+            //     std::cout << "Found original" << std::endl;
+            //     force_constants = fconst_map[input];
+            // }
+            // else if (fconst_map.find(rev) != fconst_map.end()){
+            //         std::cout << "Found reversed!" << std::endl;
+            //         force_constants = fconst_map[rev];
+            //     }
+            // else{
+            //     continue;
+            // }
+            // std::cout << "\n";
 
 
-            double V1 = force_constants[0];
-            double V2 = force_constants[1];
-            double V3 = force_constants[2];
+            double V1 = constants[0];
+            double V2 = constants[1];
+            double V3 = constants[2];
 
             result += TorsionEnergy(theta, V1, V2, V3);
         }
@@ -412,11 +536,11 @@ double CalculateTorsionalEnergy(std::vector<std::array<int,4>> torsions, std::ve
 
     }
 
-//need to find a way to read in the number of atoms and be flexible with the number of vectors
-//How will you do thes arithmetic steps with differing atoms?
+
 
 int main(){
     std::string atoms_file_path = "test_molecules/01_simple/DMEOXA01.mol2";
+    std::string force_const = "fconstant_lookup.txt";
 
     std::vector<Atom> atoms = ExtractCoordinates(atoms_file_path);
     std::vector<Meta> metas = ExtractMetaInfo(atoms_file_path);
@@ -426,8 +550,7 @@ int main(){
 
     std::vector<std::array<int,4>> torsions = BuildTorsions(bonds, adjacency);
 
-
-    double torsional_energy = CalculateTorsionalEnergy(torsions, atoms);
+    double torsional_energy = CalculateTorsionalEnergy(torsions, atoms, atoms_file_path, force_const);
     std::cout << torsional_energy << std::endl;
 
     return 0;
