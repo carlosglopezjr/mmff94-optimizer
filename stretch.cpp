@@ -31,40 +31,8 @@ struct Bond {
 };
 
 std::vector<Atom> ExtractCoordinates(std::string file_path){
-
-    std::unordered_map<std::string, int> atom_type = {
-    {"N21", 40},
-    {"C21", 2},
-    {"N21", 28},
-    {"H311", 5},
-    {"H321", 5},
-    {"H211", 28},
-    {"H221", 28},
-    {"C31", 2},
-    {"C11",4},
-    {"C1",3},
-    {"C1 #1", 3},
-    {"O1",7},
-    {"O2 #4",6},
-    {"O2",6},
-    {"C2",1},
-    {"H1",5},
-    {"H1B", 5},
-    {"H2",5},
-    {"H2B", 5},
-    {"H3",5},
-    {"H3B",5},
-    {"C1B",3},
-    {"C1B #8", 3},
-    {"C2B",1},
-    {"O1B",7},
-    {"O2B #10",6},
-    {"O2B",6}
-        };
-
-
     /*
-    This function extracts atom and bond information from mol2 file
+    This function extracts atomoic coordinates from mol2 file
     */
     std::ifstream file(file_path);
 
@@ -130,48 +98,6 @@ std::vector<Atom> ExtractCoordinates(std::string file_path){
     return atoms;
 }
 
-std::vector<Meta> ExtractMetaInfo(std::string file_path){
-    /*
-    This function extracts atom and bond information from mol2 file
-    */
-    std::ifstream file(file_path);
-
-    if (!file.is_open()){
-        throw std:: runtime_error("Error: Could not open the file.");
-    }
-
-
-    std::vector<Meta> metas;
-    std::string line;
-  
-
-    while (std::getline(file, line)) {
-
-        //start reading when we reach ATOM 
-        if (line == "@<TRIPOS>MOLECULE"){
-            Meta current_meta;
-
-            //next line contains the molecule ID
-            std::getline(file, current_meta.mol_id);
-
-            //following line contains atom/bond counts
-            std::getline(file, line);
-
-            std::istringstream lineStream(line);
-
-            if(lineStream >> current_meta.num_atoms
-                      >> current_meta.num_bonds){
-            metas.push_back(current_meta);
-            }
-
-            break;
-        }
-
-    }
-    file.close();
-
-    return metas;
-}
 
 std::vector<Bond> ExtractBondInfo(std::string file_path){
     /*
@@ -234,9 +160,11 @@ double Euclidean(const Vector3D& v1, const Vector3D& v2){
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-std::vector<std::array<int,2>> BuildBonds (Atom i, Atom j) {
+// std::vector<std::array<int,2>> BuildBonds (Bond b1, Bond b2) {
 
-}
+//     //Task: build all bond pairs in the molecule
+
+// }
 
 
 double StretchEnergy(double k, Vector3D v1, Vector3D v2) {
@@ -255,8 +183,9 @@ double StretchEnergy(double k, Vector3D v1, Vector3D v2) {
 
 //Below is a function to lookup force constants based on atom_type 
 struct ForceFieldData {
+    // N11, C11, H211, 
     std::map<std::vector<std::string>, std::vector<int>> atom_types;
-    std::map<std::vector<int>, std::vector<double>> force_constants;
+    std::map<std::vector<std::string>, std::vector<double>> force_constants;
 };
 
 
@@ -309,7 +238,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
     //initialize atom_type map
 
     std::map<std::vector<std::string>, std::vector<int>> atom_types;
-    std::map <std::vector<int>, std::vector<double>> force_constants;
+    std::map<std::vector<std::string>, std::vector<double>> force_constants;
 
 
     while(std::getline(file, line)){
@@ -322,21 +251,31 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
         std::vector<int> types;
         std::string token;
 
-        while (atoms.size() < 4&& iss >> token){
+        while (atoms.size() < 2 && iss >> token){
             if (token[0] == '#'){
                 continue;
             }
-
+            //std::cout<< line << std::endl;
             atoms.push_back(token);
         }
 
+        // for(auto& val: atoms){
+        //     std::cout << val << " ";
+        // }
+        // std::cout << "\n";
+
         //Extract atom types, ignoring # annotations
-        while (types.size() < 4 && iss >> token){
+        while (types.size() < 2 && iss >> token){
             if(token[0] == '#'){
                 continue;
             }
             types.push_back(std::stoi(token));
         }
+
+        // for(auto& type: types){
+        //     std::cout << type << " ";
+        // }
+        // std::cout << "\n";
 
         std::vector<double> values;
         double value;
@@ -344,18 +283,20 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
             values.push_back(value);
         }
 
-        if( energyfunction == "torsional" && values.size() >=3){
-            atom_types[atoms] = types;
+        // for(auto& v: values){
+        //     std::cout << v << " ";
+        // }
+        // std::cout << "\n";
 
-            force_constants[types]={
-                values[values.size() - 3],
-                values[values.size() - 2],
-                values[values.size() - 1]
-            };
-        }else if (energyfunction != "torsional" && !values.empty()){
-            atom_types[atoms] = types;
-            force_constants[types] = {values.back()};
-        }
+        atom_types[atoms] = types;
+
+        force_constants[atoms] = {
+            values[1],
+            values[2],
+            values[3],
+            values[4],
+            values[5]
+        };
     
     }
     return {atom_types,force_constants};
@@ -369,50 +310,100 @@ std::vector<double> ForceConstants(ForceFieldData data, std::vector<std::string>
     if (data.atom_types.count(input)==0){
         std::reverse(input.begin(), input.end());
         std::cout << "This is the reversed sequence: " << std::endl;
-        std::cout << input[0] << " "
-        << input[1] << " "
+        std::cout << input[1] << " "
         << input[2] << " "
         << input[3];
     }
     //Check if a match exists
     if(data.atom_types.count(input) > 0){
-        types = data.atom_types.at(input);
-        constants = data.force_constants.at(types);
+        constants = data.force_constants.at(input);
         return constants;
     }
-    return {};
+    return {{0,0}};
 }
 
-void CalculateStretchEnergy(std::vector<std::array<int,2>> bonds, std::vector<Atom> atoms, std::string file_path, std::string force_const) {
+void CalculateStretchEnergy(std::vector<Bond> bonds, std::vector<Atom> atoms, std::string file_path, std::string force_const) {
     double total_energy = 0.0;
 
+    ForceFieldData data = ExtractConstantsData(file_path, force_const, "bondstretching");
+    std::vector<std::array<int,2>> interactions;
+    std::vector<double> constants;
+
     for(auto& groups: bonds) {
-        const Atom& i = atoms[groups[0] - 1];
-        const Atom& j = atoms[groups[1] - 1];
+
+        // Atom atom1;
+        // Atom atom2;
+        interactions.push_back({
+            groups.atom1,
+            groups.atom2
+        });
+    }
+
+    for(auto& atoms: interactions){
+
+            // from interactions, create atom types
+            for(auto& atom: atoms){
+                std::cout << atom << " ";
+            }
+            std::cout << "\n";
+        }
+        std::cout << "\n";
+
+    for(auto& in: interactions) {
+
+        // Atom atom1;
+        // Atom atom2;
+
+        const Atom& atom_i = atoms[in[0] - 1];
+        const Atom& atom_j = atoms[in[1] - 1];
+        
+
+        // std::cout << atom_i.name << " "
+        // << atom_j.name << std::endl;
+
+
+        std::vector<std::string> input = {atoms[in[0] - 1].name,
+                                          atoms[in[1] - 1].name};
+
+
 
         //well use this vector as input to obtain our force constants
-        std::vector<std::string> input = {i.name, j.name};
+        // std::vector<std::string> input = {i.name, j.name};
         std::cout << "This is input: " << std::endl;
-            for(auto& v: input){
+        for(auto& v: input){
 
-                std::cout << v << " ";
-            }
+            std::cout << v << " " << "\n";
+        }
 
-        ForceFieldData data = ExtractConstantsData(file_path, force_const, "angle bending");
-        std::vector<double> constants = ForceConstants(data, input);
+        std::cout << "This is constants: " << std::endl;
+        for(auto& c: constants){
+
+            std::cout << c << " ";
+        }
+        std::cout << "\n";
 
 
-        // Calculate bond angle
-        Vector3D v1 = {i.x, i.y, i.z};
-        Vector3D v2 = {j.x, j.y, j.z}; 
-        double kstretch = constants;
+        Vector3D v1 = {atom_i.x, atom_i.y, atom_i.z};
+        Vector3D v2 = {atom_j.x, atom_j.y, atom_j.z};
+        //bondlength, ideallength, diff, strain energy, force constant
+        constants = data.force_constants.at(input);
+        double kstretch = constants[4];
+        std::cout << "This is kstretch: " << kstretch << std::endl;
 
-        total_energy += StretchEnergy(kstretch, v1, v2);
+        // total_energy += StretchEnergy(kstretch, v1, v2);
+
 
     }
 }
 
 int main() {
+    std::string atoms_file_path = "test_molecules/01_simple/DESYOP.mol2";
+    std::string force_const = "fconstant_lookup.txt";
+
+    std::vector<Atom> atoms = ExtractCoordinates(atoms_file_path);
+    //std::vector<Meta> metas = ExtractMetaInfo(atoms_file_path);
+    std::vector<Bond> bonds = ExtractBondInfo(atoms_file_path);
+    CalculateStretchEnergy(bonds, atoms, atoms_file_path, force_const);
 
 
     return 0;

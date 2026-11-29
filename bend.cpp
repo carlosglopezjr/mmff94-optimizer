@@ -32,38 +32,8 @@ struct Bond {
 };
 
 std::vector<Atom> ExtractCoordinates(std::string file_path){
-
-    std::unordered_map<std::string, int> atom_type = {
-    {"N21", 40},
-    {"C21", 2},
-    {"N21", 28},
-    {"H311", 5},
-    {"H321", 5},
-    {"H211", 28},
-    {"H221", 28},
-    {"C31", 2},
-    {"C11",4},
-    {"C1",3},
-    {"C1 #1", 3},
-    {"O1",7},
-    {"O2 #4",6},
-    {"O2",6},
-    {"C2",1},
-    {"H1",5},
-    {"H1B", 5},
-    {"H2",5},
-    {"H2B", 5},
-    {"H3",5},
-    {"H3B",5},
-    {"C1B",3},
-    {"C1B #8", 3},
-    {"C2B",1},
-    {"O1B",7},
-    {"O2B #10",6},
-    {"O2B",6}
-        };
     /*
-    This function extracts atom and bond information from mol2 file
+    This function extracts atomoic coordinates from mol2 file
     */
     std::ifstream file(file_path);
 
@@ -243,6 +213,8 @@ Vector3D BondVector(const Atom& a1, const Atom& a2) {
 
 std::vector<std::array<int,3>> BuildBends (Atom i, Atom j, Atom k) {
 
+    // Build all possible 3 atom configurations
+
 }
 
 double BondAngle(Atom i, Atom j, Atom k) {
@@ -411,7 +383,7 @@ void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom>
                 std::cout << v << " ";
             }
 
-        ForceFieldData data = ExtractConstantsData(file_path, force_const, "angle bending");
+        ForceFieldData data = ExtractConstantsData(file_path, force_const, "anglebending");
         std::vector<double> constants = ForceConstants(data, input);
 
 
