@@ -160,25 +160,17 @@ double Euclidean(const Vector3D& v1, const Vector3D& v2){
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// std::vector<std::array<int,2>> BuildBonds (Bond b1, Bond b2) {
-
-//     //Task: build all bond pairs in the molecule
-
-// }
 
 
-double StretchEnergy(double k, Vector3D v1, Vector3D v2) {
-
-    // Might need input value for ideal (from map)
+double StretchEnergy(double k, double ideal, Vector3D v1, Vector3D v2) {
 
     double actual = Euclidean(v1, v2);
 
-    double Drij = actual; // actual - ideal
+    double Drij = actual - ideal;
     double Drij_sqr = Drij * Drij;
-    double cs = -2; 
-    double denominator = 12 * cs * cs * Drij_sqr;
-    return 0.5 * 143.9325 * k * Drij_sqr 
-                    * (1 + cs * Drij + (7 / denominator) );
+    double cs = -2.0;
+    double quartic_coeff = (7.0 / 12.0) * cs * cs;
+    return 0.5 * 143.9325 * k * Drij_sqr * (1 + cs * Drij + quartic_coeff * Drij_sqr);
 }
 
 //Below is a function to lookup force constants based on atom_type 
@@ -205,7 +197,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
 
     //extract the molecule from the file_path
     std::string molecule = std::filesystem::path(file_path).stem().string();
-    std::cout << "This is the molecule name: " << molecule << std::endl;
+    // std::cout << "This is the molecule name: " << molecule << std::endl;
 
 
   
@@ -225,7 +217,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
         line.erase(std::remove(line.begin(), line.end(), ' '), line.end());
         std::transform(line.begin(), line.end(), line.begin(), [] (unsigned char c) {return std::tolower(c);});
         if(line == energyfunction){
-            std::cout << line << " " << energyfunction << std::endl;
+            // std::cout << line << " " << energyfunction << std::endl;
             break;
         }
     }
@@ -330,70 +322,63 @@ void CalculateStretchEnergy(std::vector<Bond> bonds, std::vector<Atom> atoms, st
     std::vector<double> constants;
 
     for(auto& groups: bonds) {
-
-        // Atom atom1;
-        // Atom atom2;
         interactions.push_back({
             groups.atom1,
             groups.atom2
         });
     }
 
-    for(auto& atoms: interactions){
+    // for(auto& atoms: interactions){
 
-            // from interactions, create atom types
-            for(auto& atom: atoms){
-                std::cout << atom << " ";
-            }
-            std::cout << "\n";
-        }
-        std::cout << "\n";
+    //         // from interactions, create atom types
+    //         for(auto& atom: atoms){
+    //             std::cout << atom << " ";
+    //         }
+    //         std::cout << "\n";
+    //     }
+    //     std::cout << "\n";
 
     for(auto& in: interactions) {
 
-        // Atom atom1;
-        // Atom atom2;
-
         const Atom& atom_i = atoms[in[0] - 1];
         const Atom& atom_j = atoms[in[1] - 1];
-        
-
-        // std::cout << atom_i.name << " "
-        // << atom_j.name << std::endl;
 
 
         std::vector<std::string> input = {atoms[in[0] - 1].name,
                                           atoms[in[1] - 1].name};
 
+        // std::cout << "This is input: " << std::endl;
+        // for(auto& v: input){
 
+        //     std::cout << v << " " << "\n";
+        // }
 
-        //well use this vector as input to obtain our force constants
-        // std::vector<std::string> input = {i.name, j.name};
-        std::cout << "This is input: " << std::endl;
-        for(auto& v: input){
+        // std::cout << "This is constants: " << std::endl;
+        // for(auto& c: constants){
 
-            std::cout << v << " " << "\n";
-        }
-
-        std::cout << "This is constants: " << std::endl;
-        for(auto& c: constants){
-
-            std::cout << c << " ";
-        }
-        std::cout << "\n";
+        //     std::cout << c << " ";
+        // }
+        // std::cout << "\n";
 
 
         Vector3D v1 = {atom_i.x, atom_i.y, atom_i.z};
         Vector3D v2 = {atom_j.x, atom_j.y, atom_j.z};
+
         //bondlength, ideallength, diff, strain energy, force constant
         constants = data.force_constants.at(input);
+        double bondlength = constants[0];
+        double ideal = constants[1];
         double kstretch = constants[4];
-        std::cout << "This is kstretch: " << kstretch << std::endl;
 
-        // total_energy += StretchEnergy(kstretch, v1, v2);
+        // std::cout << "My bond length calculation: " << Euclidean(v1, v2) << " From file: " << bondlength << "\n";
+        // std::cout << "This is kstretch: " << kstretch << std::endl;
+
+        total_energy += StretchEnergy(kstretch, ideal, v1, v2);
+        // std::cout << "Calculated energy: " << StretchEnergy(kstretch, ideal, v1, v2) << " Actual: " << constants[3] << std::endl;
 
 
     }
+    std::cout << "Stretch energy is: " << total_energy << std::endl;
 }
 
 int main() {
