@@ -1,4 +1,3 @@
-
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -206,7 +205,7 @@ std::pair<int, int> MakePairKey(int atom1, int atom2) {
 
 // Extract van der Waals parameters from the OPTIMOL report
 std::map<std::pair<int, int>, VdwPair>
-ExtractVdwParameters(std::string file_path,
+ExtractVdwParameters(std::string molecule,
                      std::string report_path) {
 
     std::ifstream file(report_path);
@@ -214,10 +213,6 @@ ExtractVdwParameters(std::string file_path,
     if (!file.is_open()) {
         throw std::runtime_error("Error: Could not open force field report.");
     }
-
-    // Get the molecule name from the MOL2 filename
-    std::string molecule =
-        std::filesystem::path(file_path).stem().string();
 
     std::cout << "Molecule name: " << molecule << std::endl;
 
@@ -517,39 +512,44 @@ void RunVdwTest(std::string test_name, int number_of_atoms) {
     }
 }
 
-
-// ------------------------------------------------------------
-// MAIN
-// ------------------------------------------------------------
-
-int main() {
+int main(int argc, char* argv[]) {
 
     try {
 
-        // Run the two hard-coded tests first
-        RunVdwTest("MEDIUM MOLECULE TEST", 6);
-        RunVdwTest("COMPLEX MOLECULE TEST", 10);
+        if (argc < 3) {
+            std::cout << "Usage:\n";
+            std::cout << "./vdw <molecule_name> <mol2_file> "
+                         "[lookup_file]\n";
+            return 1;
+        }
 
+        std::string molecule_name = argv[1];
+        std::string atoms_file_path = argv[2];
 
-        // ----------------------------------------------------
-        // Calculate van der Waals energy for an actual MOL2 file
-        // ----------------------------------------------------
+        std::string report_path = "fconstant_lookup.txt";
 
-        std::string atoms_file_path =
-            "test_molecules/01_simple/DMEOXA01.mol2";
+        if (argc >= 4) {
+            report_path = argv[3];
+        }
 
-        std::string report_path =
-            "fconstant_lookup.txt";
+        std::cout << std::fixed << std::setprecision(6);
 
+        std::cout << "Molecule: "
+                  << molecule_name << std::endl;
+
+        // Read atom coordinates
         std::vector<Atom> atoms =
             ExtractCoordinates(atoms_file_path);
 
+        // Read bond connectivity
         std::vector<Bond> bonds =
             ExtractBondInfo(atoms_file_path);
 
+        // Extract molecule-specific VDW parameters
         auto parameters =
-            ExtractVdwParameters(atoms_file_path, report_path);
+            ExtractVdwParameters(molecule_name, report_path);
 
+        // Calculate VDW energy
         EnergyResults result =
             CalculateVdwEnergy(atoms, bonds, parameters);
 
@@ -557,7 +557,14 @@ int main() {
         std::cout << "MOLECULE VAN DER WAALS ENERGY\n";
         std::cout << "====================================\n";
 
-        std::cout << std::fixed << std::setprecision(6);
+        std::cout << "Molecule: "
+                  << molecule_name << std::endl;
+
+        std::cout << "Number of atoms: "
+                  << atoms.size() << std::endl;
+
+        std::cout << "Number of parameter pairs loaded: "
+                  << parameters.size() << std::endl;
 
         std::cout << "Van der Waals Energy: "
                   << result.energy << " kcal/mol\n";
@@ -569,12 +576,11 @@ int main() {
                   << result.pairs_missing << std::endl;
 
         if (result.pairs_missing > 0) {
-
-            std::cout << "\nWARNING: The result may be incomplete.\n";
+            std::cout << "\nWARNING: Some eligible atom pairs "
+                         "were not included.\n";
 
             std::cout << "The OPTIMOL report only lists significant "
-                      << "nonbonded interactions, rather than every "
-                      << "possible atom pair.\n";
+                         "nonbonded interactions.\n";
         }
 
     }

@@ -11,6 +11,8 @@
 #include <iomanip>
 #include <stdexcept>
 #include <string>
+#include <queue>
+#include <unordered_map>
 
 struct Atom {
     int id;
@@ -25,6 +27,11 @@ struct Bond {
     int atom1;
     int atom2;
     std::string bond_type;
+};
+
+struct LookupCharge {
+    std::string atom_name;
+    double charge;
 };
 
 struct EnergyResults {
@@ -82,13 +89,8 @@ std::vector<Atom> ExtractCoordinates(const std::string& filename) {
         atom.z = std::stod(fields[4]);
         atom.atom_type = fields[5];
 
-        // Standard MOL2 files store the partial charge in the last column.
-        if (fields.size() < 9) {
-            throw std::runtime_error(
-                "Missing partial charge for atom " + atom.name +
-                ". Make sure the MOL2 file contains charges."
-            );
-        }
+        // The charge will be loaded from fconstant_lookup.txt later.
+        atom.charge = 0.0;
 
         atom.charge = std::stod(fields.back());
 
@@ -142,6 +144,154 @@ std::vector<Bond> ExtractBondInfo(const std::string& filename) {
     return bonds;
 }
 
+std::unordered_map<int, LookupCharge> ExtractLookupCharges(
+    const std::string& filename,
+    const std::string& molecule_name
+) {
+    std::ifstream file(filename);
+
+    if (!file.is_open()) {
+        throw std::runtime_error(
+            "Could not open lookup file: " + filename
+        );
+    }
+
+    std::unordered_map<int, LookupCharge> charges;
+
+    std::string line;
+    std::string current_molecule;
+
+    bool reading_charges = false;
+    bool found_molecule = false;
+
+    while (std::getline(file, line)) {
+
+        // Identify the beginning of a new molecule section.
+        size_t position = line.find(
+            "New Structure Name/Conformational Index:"
+        );
+
+        if (position != std::string::npos) {
+            current_molecule = line.substr(position +
+                std::string("New Structure Name/Conformational Index:").length());
+
+            current_molecule.erase(
+                0, current_molecule.find_first_not_of(" \t")
+            );
+
+            reading_charges = false;
+            found_molecule = (current_molecule == molecule_name);
+            continue;
+        }
+
+        // Handle the first molecule in the lookup file.
+        position = line.find("Structure Name:");
+
+        if (position != std::string::npos &&
+            line.find("New Structure Name") == std::string::npos) {
+
+            current_molecule = line.substr(
+                position + std::string("Structure Name:").length()
+            );
+
+            current_molecule.erase(
+                0, current_molecule.find_first_not_of(" \t")
+            );
+
+            reading_charges = false;
+            found_molecule = (current_molecule == molecule_name);
+            continue;
+        }
+
+        if (!found_molecule) {
+            continue;
+        }
+
+        // Find the partial charge section.
+        if (line.find("OPTIMOL-LIST>") != std::string::npos) {
+
+            if (line.find("# char") != std::string::npos &&
+                line.find("# fchar") == std::string::npos) {
+
+                reading_charges = true;
+            } else {
+                reading_charges = false;
+            }
+
+            continue;
+        }
+
+        if (!reading_charges) {
+            continue;
+        }
+
+        // Each atom is listed as:
+        // atom_name  #atom_id  charge
+        std::stringstream ss(line);
+
+        std::vector<std::string> fields;
+        std::string field;
+
+        while (ss >> field) {
+            fields.push_back(field);
+        }
+
+        for (size_t i = 0; i + 2 < fields.size(); i++) {
+
+            if (!fields[i + 1].empty() &&
+                fields[i + 1][0] == '#') {
+
+                LookupCharge entry;
+
+                entry.atom_name = fields[i];
+                entry.charge = std::stod(fields[i + 2]);
+
+                int atom_id = std::stoi(fields[i + 1].substr(1));
+
+                charges[atom_id] = entry;
+            }
+        }
+    }
+
+    if (charges.empty()) {
+        throw std::runtime_error(
+            "Could not find partial charges for molecule: " +
+            molecule_name
+        );
+    }
+
+    return charges;
+}
+
+void ApplyLookupCharges(
+    std::vector<Atom>& atoms,
+    const std::unordered_map<int, LookupCharge>& charges
+) {
+    for (auto& atom : atoms) {
+
+        auto it = charges.find(atom.id);
+
+        if (it == charges.end()) {
+            throw std::runtime_error(
+                "No lookup charge found for atom ID: " +
+                std::to_string(atom.id)
+            );
+        }
+
+        // Make sure the atom names match.
+        if (atom.name != it->second.atom_name) {
+            throw std::runtime_error(
+                "Atom name mismatch for atom ID " +
+                std::to_string(atom.id) +
+                ". MOL2: " + atom.name +
+                ", Lookup: " + it->second.atom_name
+            );
+        }
+
+        atom.charge = it->second.charge;
+    }
+}
+
 // Build an adjacency list using atom IDs.
 std::unordered_map<int, std::vector<int>> BuildAdjacencyList(
     const std::vector<Bond>& bonds
@@ -192,6 +342,34 @@ bool IsOneTwoOrOneThree(
     }
 
     return false;
+}
+
+bool IsOneFour(int atom1, int atom2,
+               const std::unordered_map<int, std::vector<int>>& adjacency) {
+    std::unordered_map<int, int> distance;
+    std::queue<int> q;
+
+    distance[atom1] = 0;
+    q.push(atom1);
+
+    while (!q.empty()) {
+        int current = q.front();
+        q.pop();
+
+        if (distance[current] == 3) {
+            continue;
+        }
+
+        for (int neighbor : adjacency.at(current)) {
+            if (distance.find(neighbor) == distance.end()) {
+                distance[neighbor] = distance[current] + 1;
+                q.push(neighbor);
+            }
+        }
+    }
+
+    return distance.find(atom2) != distance.end() &&
+           distance[atom2] == 3;
 }
 
 // Calculate the distance between two atoms.
@@ -259,8 +437,19 @@ EnergyResults CalculateElectrostaticEnergy(
                 dielectric
             );
 
-            results.energy += energy;
-            results.pair_count++;
+            double scale = 1.0;
+
+            // MMFF94 scales 1-4 electrostatic interactions by 0.75
+            if (IsOneFour(atom1.id, atom2.id, adjacency)) {
+                scale = 0.75;
+            }
+
+            results.energy += scale * ElectrostaticEnergy(
+                atom1.charge,
+                atom2.charge,
+                distance,
+                dielectric
+            );
         }
     }
 
@@ -355,33 +544,70 @@ void RunElectrostaticTest(
     }
 }
 
-int main() {
+int main(int argc, char* argv[]) {
     try {
         std::cout << std::fixed << std::setprecision(8);
 
-        // Hard-coded test with a medium-sized molecule.
-        RunElectrostaticTest("Medium Molecule Test", 6);
+        // Require a molecule name and its MOL2 file.
+        if (argc < 3) {
+            std::cout << "Usage:\n";
+            std::cout << "./electrostatic <molecule_name> <mol2_file> "
+                      << "[lookup_file] [dielectric]\n";
+            return 1;
+        }
 
-        // Hard-coded test with a more complex molecule.
-        RunElectrostaticTest("Complex Molecule Test", 10);
+        std::string molecule_name = argv[1];
+        std::string mol2_file = argv[2];
 
-        // Calculate electrostatic energy for the actual MOL2 molecule.
-        std::string mol2_file =
-            "test_molecules/01_simple/DMEOXA01.mol2";
+        // Default lookup filename.
+        std::string lookup_file = "fconstant_lookup.txt";
 
+        if (argc >= 4) {
+            lookup_file = argv[3];
+        }
+
+        // Default dielectric constant.
+        double dielectric = 1.0;
+
+        if (argc >= 5) {
+            dielectric = std::stod(argv[4]);
+        }
+
+        std::cout << "Molecule: " << molecule_name << "\n";
+
+        // Read coordinates and atom information from MOL2.
         auto atoms = ExtractCoordinates(mol2_file);
+
+        // Read molecular connectivity from MOL2.
         auto bonds = ExtractBondInfo(mol2_file);
 
+        // Extract the partial charges for the requested molecule.
+        auto charges = ExtractLookupCharges(
+            lookup_file,
+            molecule_name
+        );
+
+        // Assign lookup charges to the corresponding MOL2 atoms.
+        ApplyLookupCharges(atoms, charges);
+
+        std::cout << "Successfully loaded "
+                  << charges.size()
+                  << " partial charges.\n";
+
+        // Calculate total electrostatic energy.
         EnergyResults results = CalculateElectrostaticEnergy(
             atoms,
             bonds,
-            1.0
+            dielectric
         );
 
-        std::cout << "\nActual Molecule: DMEOXA01\n";
+        std::cout << "\nElectrostatic Energy Results\n";
+        std::cout << "----------------------------\n";
+        std::cout << "Molecule: " << molecule_name << "\n";
         std::cout << "Number of atoms: " << atoms.size() << "\n";
         std::cout << "Number of atom pairs included: "
                   << results.pair_count << "\n";
+        std::cout << "Dielectric constant: " << dielectric << "\n";
         std::cout << "Total electrostatic energy: "
                   << results.energy << " kcal/mol\n";
     }
