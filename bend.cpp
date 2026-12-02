@@ -206,46 +206,87 @@ double Magnitude( const Vector3D& v){
 }
 
 Vector3D BondVector(const Atom& a1, const Atom& a2) {
-    a1.x - a2.x;
-    a1.y - a2.y;
-    a1.z - a2.z;
+    double dx = a1.x - a2.x;
+    double dy = a1.y - a2.y;
+    double dz = a1.z - a2.z;
+
+    return {dx, dy, dz};
 }
 
-std::vector<std::array<int,3>> BuildBends (Atom i, Atom j, Atom k) {
+std::unordered_map<int, std::vector<int>> BuildAdjacencyList(const std::vector<Bond>& bonds){
+    std::unordered_map <int, std::vector<int>> adjacency;
 
-    // Build all possible 3 atom configurations
+    for (const auto& bond: bonds){
+        adjacency[bond.atom1].push_back(bond.atom2);
+        adjacency[bond.atom2].push_back(bond.atom1);
+    }
 
+    return adjacency;
+}
+
+std::vector<std::array<int,3>> BuildBends(std::unordered_map<int, std::vector<int>> adjacency){
+
+    std::vector<std::array<int,3>> bends;
+    for(const auto& [central_atom, neighbors]: adjacency){
+        if(neighbors.size() < 2) continue;
+
+        for(size_t i = 0; i <neighbors.size(); i++){
+            for(size_t j = i + 1; j < neighbors.size(); j++){
+                int A = neighbors[i];
+                int C = neighbors[j];
+
+                bends.push_back({A, central_atom, C});
+            }
+
+        }
+    }
+    // //visualize whats in input
+    // std::cout << "This is whats in input: " << std::endl;
+    // for(auto& bend: bends){
+    //     for(auto& b: bend){
+    //         std::cout << b << " ";
+    //     }
+    //     std::cout << "\n";
+    // }
+    // std::cout << "\n";
+    // std::cout << "\n";
+
+    return bends;
 }
 
 double BondAngle(Atom i, Atom j, Atom k) {
 
-    Vector3D bv1 = BondVector(i,j);
+    double rad = (180/3.141592);
+
+    Vector3D bv1 = BondVector(j,i);
     Vector3D bv2 = BondVector(j,k);
 
     double cos_theta = DotProduct(bv1, bv2) / (Magnitude(bv1) * Magnitude(bv2));
     double theta = std::acos(cos_theta);
-    return theta;
+    return theta * rad;
 }
 
-double BendEnergy(double k, double theta) {
-    double rad = (3.141592/180); // Don't think I have the C++ version to support numbers lib
+double CubicBendEnergy(double k, double ideal, double theta) {
     double actual = theta;
-    double DTijk = (actual) * rad; // actual - ideal, don't have ideal yet
+    double DTijk = actual - ideal; 
     double DTijk_sqr = DTijk * DTijk;
-    double cb = -0.4 ;// in rad
+    double cb = -0.007;
 
     return 0.5 * 0.043844 * k * DTijk_sqr * (1 + cb * DTijk);
 }
 
+double LinearBendEnergy(double k, double theta) {
+    return 143.9325 * k * (1 + std::cos(theta));
+}
+
 //Below is a function to lookup force constants based on atom_type 
-struct ForceFieldData {
+ 
+struct BendData {
     std::map<std::vector<std::string>, std::vector<int>> atom_types;
-    std::map<std::vector<int>, std::vector<double>> force_constants;
+    std::map<std::vector<std::string>, std::vector<double>> parameters;
 };
 
-
-
-ForceFieldData ExtractConstantsData(std::string file_path,std::string force_const, std::string energyfunction){
+BendData ExtractConstantsData(std::string file_path, std::string force_const, std::string energyfunction){
     /*
     This function constants based on atom type
     */
@@ -260,7 +301,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
 
     //extract the molecule from the file_path
     std::string molecule = std::filesystem::path(file_path).stem().string();
-    std::cout << "This is the molecule name: " << molecule << std::endl;
+    // std::cout << "This is the molecule name: " << molecule << std::endl;
 
 
   
@@ -280,7 +321,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
         line.erase(std::remove(line.begin(), line.end(), ' '), line.end());
         std::transform(line.begin(), line.end(), line.begin(), [] (unsigned char c) {return std::tolower(c);});
         if(line == energyfunction){
-            std::cout << line << " " << energyfunction << std::endl;
+            // std::cout << line << " " << energyfunction << std::endl;
             break;
         }
     }
@@ -293,7 +334,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
     //initialize atom_type map
 
     std::map<std::vector<std::string>, std::vector<int>> atom_types;
-    std::map <std::vector<int>, std::vector<double>> force_constants;
+    std::map <std::vector<std::string>, std::vector<double>> parameters;
 
 
     while(std::getline(file, line)){
@@ -306,68 +347,90 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
         std::vector<int> types;
         std::string token;
 
-        while (atoms.size() < 4&& iss >> token){
+        while (atoms.size() < 3&& iss >> token){
             if (token[0] == '#'){
                 continue;
             }
 
             atoms.push_back(token);
         }
+        // for(auto& val: atoms){
+        //     std::cout << val << " ";
+        // }
+        // std::cout << "\n";
 
         //Extract atom types, ignoring # annotations
-        while (types.size() < 4 && iss >> token){
+        while (types.size() < 3 && iss >> token){
             if(token[0] == '#'){
                 continue;
             }
             types.push_back(std::stoi(token));
+            // std::cout << line << std::endl;
+            // std::cout <<"\n";
         }
+        // for(auto& type: types){
+        //     std::cout << type << " ";
+        // }
+        // std::cout << "\n";
 
         std::vector<double> values;
         double value;
         while(iss >> value){
             values.push_back(value);
         }
+        // for(auto& val: values){
+        //     //std::cout << val << " ";
+        // }
+        // std::cout << "\n";
 
-        if( energyfunction == "torsional" && values.size() >=3){
-            atom_types[atoms] = types;
+        atom_types[atoms] = types;
 
-            force_constants[types]={
-                values[values.size() - 3],
-                values[values.size() - 2],
-                values[values.size() - 1]
-            };
-        }else if (energyfunction != "torsional" && !values.empty()){
-            atom_types[atoms] = types;
-            force_constants[types] = {values.back()};
-        }
-    
+        parameters[atoms] = {
+                             values[1],
+                             values[2],
+                             values[3],
+                             values[4],
+                             values[5]
+        };
     }
-    return {atom_types,force_constants};
+    return {atom_types,parameters};
+
 }
 
-std::vector<double> ForceConstants(ForceFieldData data, std::vector<std::string> input){
-    //check original sequence
-    std::vector<int> types;
-    std::vector<double> constants;
+// // Bond order for each bonded pair, keyed by (smaller id, larger id)
+// std::map<std::pair<int,int>, int> BuildBondOrders(const std::vector<Bond>& bonds) {
+//     std::map<std::pair<int,int>, int> orders;
+//     for (const auto& b : bonds) {
+//         int order = 0;                       // 0 = ar, am, du, un, nc: not plain 1/2/3
+//         if (b.bond_type == "1") order = 1;
+//         else if (b.bond_type == "2") order = 2;
+//         else if (b.bond_type == "3") order = 3;
+//         orders[{std::min(b.atom1, b.atom2), std::max(b.atom1, b.atom2)}] = order;
+//     }
+//     return orders;
+// }
 
-    if (data.atom_types.count(input)==0){
-        std::reverse(input.begin(), input.end());
-        std::cout << "This is the reversed sequence: " << std::endl;
-        std::cout << input[0] << " "
-        << input[1] << " "
-        << input[2] << " "
-        << input[3];
-    }
-    //Check if a match exists
-    if(data.atom_types.count(input) > 0){
-        types = data.atom_types.at(input);
-        constants = data.force_constants.at(types);
-        return constants;
-    }
-    return {};
-}
+// // bend = {A, central, C}, all 1-based ids as in the MOL2 file
+// bool IsLinearBend(const std::array<int,3>& bend,
+//                   const std::unordered_map<int, std::vector<int>>& adjacency,
+//                   const std::map<std::pair<int,int>, int>& orders,
+//                   const std::vector<std::string>& elements) {
+//     const int A = bend[0], B = bend[1], C = bend[2];
+
+//     const std::string& el = elements[B - 1];          // elements is 0-based
+//     if (el != "C" && el != "N") return false;
+//     if (adjacency.at(B).size() != 2) return false;    // an sp center has exactly two neighbors
+
+//     const int o1 = orders.at({std::min(A, B), std::max(A, B)});
+//     const int o2 = orders.at({std::min(C, B), std::max(C, B)});
+//     if (o1 == 0 || o2 == 0) return false;
+//     return o1 + o2 == 4;                              // triple+single or double+double
+// }
 
 void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom> atoms, std::string file_path, std::string force_const) {
+    BendData data = ExtractConstantsData(file_path, force_const,"anglebending");
+    std::vector<double> parameters;
+    
     double total_energy = 0.0;
 
     for(auto& groups: bends) {
@@ -375,28 +438,43 @@ void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom>
         const Atom& j = atoms[groups[1] - 1];
         const Atom& k = atoms[groups[2] - 1];
 
-        //well use this vector as input to obtain our force constants
+        // //well use this vector as input to obtain our force constants
         std::vector<std::string> input = {i.name, j.name, k.name};
-        std::cout << "This is input: " << std::endl;
-            for(auto& v: input){
 
-                std::cout << v << " ";
-            }
-
-        ForceFieldData data = ExtractConstantsData(file_path, force_const, "anglebending");
-        std::vector<double> constants = ForceConstants(data, input);
+        BendData data = ExtractConstantsData(file_path, force_const, "anglebending");
+        parameters = data.parameters.at(input);
+        //valenceangle, idealangle, diff, strain energy, force constant
+        double ideal = parameters[1];
+        double kbend = parameters[4];
+        // double bondangle = parameters[0];
 
 
         // Calculate bond angle
         double theta = BondAngle(i, j, k);
-        double kbend = constants;
 
-        total_energy += BendEnergy(kbend, theta);
+        total_energy += CubicBendEnergy(kbend, ideal, theta);
+
+        // std::cout << "My bond angle calculation: " << theta << " From file: " << bondangle << "\n";
+
+        // std::cout << "Calculated energy: " << BendEnergy(kbend, ideal, theta) << " Actual: " << parameters[3] << std::endl;
 
     }
+
+    std::cout << "Bend energy is: " << total_energy << std::endl;
 }
 
 int main() {
+    std::string atoms_file_path = "test_molecules/01_simple/DESYOP.mol2";
+    std::string force_const = "fconstant_lookup.txt";
+
+    std::vector<Atom> atoms = ExtractCoordinates(atoms_file_path);
+    //std::vector<Meta> metas = ExtractMetaInfo(atoms_file_path);
+    std::vector<Bond> bonds = ExtractBondInfo(atoms_file_path);
+
+    std::unordered_map<int, std::vector<int>> adjacency =  BuildAdjacencyList(bonds);
+    std::vector<std::array<int,3>> bends = BuildBends(adjacency);
+
+    CalculateBendEnergy(bends, atoms, atoms_file_path, force_const);
 
 
     return 0;

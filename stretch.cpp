@@ -174,15 +174,15 @@ double StretchEnergy(double k, double ideal, Vector3D v1, Vector3D v2) {
 }
 
 //Below is a function to lookup force constants based on atom_type 
-struct ForceFieldData {
+struct StretchData {
     // N11, C11, H211, 
     std::map<std::vector<std::string>, std::vector<int>> atom_types;
-    std::map<std::vector<std::string>, std::vector<double>> force_constants;
+    std::map<std::vector<std::string>, std::vector<double>> parameters;
 };
 
 
 
-ForceFieldData ExtractConstantsData(std::string file_path,std::string force_const, std::string energyfunction){
+StretchData ExtractParametersData(std::string file_path,std::string force_const, std::string energyfunction){
     /*
     This function constants based on atom type
     */
@@ -230,7 +230,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
     //initialize atom_type map
 
     std::map<std::vector<std::string>, std::vector<int>> atom_types;
-    std::map<std::vector<std::string>, std::vector<double>> force_constants;
+    std::map<std::vector<std::string>, std::vector<double>> parameters;
 
 
     while(std::getline(file, line)){
@@ -282,7 +282,7 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
 
         atom_types[atoms] = types;
 
-        force_constants[atoms] = {
+        parameters[atoms] = {
             values[1],
             values[2],
             values[3],
@@ -291,35 +291,15 @@ ForceFieldData ExtractConstantsData(std::string file_path,std::string force_cons
         };
     
     }
-    return {atom_types,force_constants};
-}
-
-std::vector<double> ForceConstants(ForceFieldData data, std::vector<std::string> input){
-    //check original sequence
-    std::vector<int> types;
-    std::vector<double> constants;
-
-    if (data.atom_types.count(input)==0){
-        std::reverse(input.begin(), input.end());
-        std::cout << "This is the reversed sequence: " << std::endl;
-        std::cout << input[1] << " "
-        << input[2] << " "
-        << input[3];
-    }
-    //Check if a match exists
-    if(data.atom_types.count(input) > 0){
-        constants = data.force_constants.at(input);
-        return constants;
-    }
-    return {{0,0}};
+    return {atom_types,parameters};
 }
 
 void CalculateStretchEnergy(std::vector<Bond> bonds, std::vector<Atom> atoms, std::string file_path, std::string force_const) {
     double total_energy = 0.0;
 
-    ForceFieldData data = ExtractConstantsData(file_path, force_const, "bondstretching");
+    StretchData data = ExtractParametersData(file_path, force_const, "bondstretching");
     std::vector<std::array<int,2>> interactions;
-    std::vector<double> constants;
+    std::vector<double> parameters;
 
     for(auto& groups: bonds) {
         interactions.push_back({
@@ -365,16 +345,16 @@ void CalculateStretchEnergy(std::vector<Bond> bonds, std::vector<Atom> atoms, st
         Vector3D v2 = {atom_j.x, atom_j.y, atom_j.z};
 
         //bondlength, ideallength, diff, strain energy, force constant
-        constants = data.force_constants.at(input);
-        double bondlength = constants[0];
-        double ideal = constants[1];
-        double kstretch = constants[4];
+        parameters = data.parameters.at(input);
+        // double bondlength = parameters[0];
+        double ideal = parameters[1];
+        double kstretch = parameters[4];
 
         // std::cout << "My bond length calculation: " << Euclidean(v1, v2) << " From file: " << bondlength << "\n";
         // std::cout << "This is kstretch: " << kstretch << std::endl;
 
         total_energy += StretchEnergy(kstretch, ideal, v1, v2);
-        // std::cout << "Calculated energy: " << StretchEnergy(kstretch, ideal, v1, v2) << " Actual: " << constants[3] << std::endl;
+        // std::cout << "Calculated energy: " << StretchEnergy(kstretch, ideal, v1, v2) << " Actual: " << parameters[3] << std::endl;
 
 
     }
