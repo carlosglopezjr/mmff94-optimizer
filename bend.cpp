@@ -414,7 +414,7 @@ BendData ExtractConstantsData(std::string file_path, std::string force_const, st
 // bool IsLinearBend(const std::array<int,3>& bend,
 //                   const std::unordered_map<int, std::vector<int>>& adjacency,
 //                   const std::map<std::pair<int,int>, int>& orders,
-//                   const std::vector<std::string>& elements) {
+//                   const std::vector<Atom>& atoms) {
 //     const int A = bend[0], B = bend[1], C = bend[2];
 
 //     const std::string& el = elements[B - 1];          // elements is 0-based
@@ -427,9 +427,12 @@ BendData ExtractConstantsData(std::string file_path, std::string force_const, st
 //     return o1 + o2 == 4;                              // triple+single or double+double
 // }
 
-void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom> atoms, std::string file_path, std::string force_const) {
+void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom> atoms, std::vector<Bond> bonds, std::string file_path, std::string force_const) {
     BendData data = ExtractConstantsData(file_path, force_const,"anglebending");
     std::vector<double> parameters;
+
+    const auto adjacency = BuildAdjacencyList(bonds);
+    const auto orders = BuildBondOrders(bonds);
     
     double total_energy = 0.0;
 
