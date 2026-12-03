@@ -256,18 +256,21 @@ std::vector<std::array<int,3>> BuildBends(std::unordered_map<int, std::vector<in
 
 double BondAngle(Atom i, Atom j, Atom k) {
 
-    double rad = (180/3.141592);
-
     Vector3D bv1 = BondVector(j,i);
     Vector3D bv2 = BondVector(j,k);
 
     double cos_theta = DotProduct(bv1, bv2) / (Magnitude(bv1) * Magnitude(bv2));
     double theta = std::acos(cos_theta);
-    return theta * rad;
+    return theta; // Returned in radian
 }
 
 double CubicBendEnergy(double k, double ideal, double theta) {
-    double actual = theta;
+
+    // Calculation is returned in A/degree
+
+    double deg = (180/3.14159265358979323846);
+
+    double actual = theta * deg;
     double DTijk = actual - ideal; 
     double DTijk_sqr = DTijk * DTijk;
     double cb = -0.007;
@@ -276,6 +279,7 @@ double CubicBendEnergy(double k, double ideal, double theta) {
 }
 
 double LinearBendEnergy(double k, double theta) {
+    // Returned in A/degree
     return 143.9325 * k * (1 + std::cos(theta));
 }
 
@@ -427,12 +431,14 @@ BendData ExtractConstantsData(std::string file_path, std::string force_const, st
 //     return o1 + o2 == 4;                              // triple+single or double+double
 // }
 
-void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom> atoms, std::vector<Bond> bonds, std::string file_path, std::string force_const) {
+bool IsLinearBend(const std::array<int,3>& bend, const std::vector<Atom>& atoms) {
+    const std::string& t = atoms[bend[1] - 1].atom_type;   // type of the central atom
+    return t == "C.1" || t == "N.1";
+}
+
+void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom> atoms, std::string file_path, std::string force_const) {
     BendData data = ExtractConstantsData(file_path, force_const,"anglebending");
     std::vector<double> parameters;
-
-    const auto adjacency = BuildAdjacencyList(bonds);
-    const auto orders = BuildBondOrders(bonds);
     
     double total_energy = 0.0;
 
@@ -449,17 +455,24 @@ void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom>
         //valenceangle, idealangle, diff, strain energy, force constant
         double ideal = parameters[1];
         double kbend = parameters[4];
-        // double bondangle = parameters[0];
+        double bondangle = parameters[0];
 
 
         // Calculate bond angle
         double theta = BondAngle(i, j, k);
+        double deg = (180/3.14159265358979323846);
+         std::cout << "My bond angle calculation: " << theta * deg << " From file: " << bondangle << "\n";
 
-        total_energy += CubicBendEnergy(kbend, ideal, theta);
+        if (IsLinearBend(groups, atoms)) {
+            total_energy += LinearBendEnergy(kbend, theta);
+            std::cout << "Calculated energy Linear: " << LinearBendEnergy(kbend, theta) << " Actual: " << parameters[3] << std::endl;;
+            }
+        else
+            {total_energy += CubicBendEnergy(kbend, ideal, theta);
+            std::cout << "Calculated energy Cubic: " << CubicBendEnergy(kbend, ideal, theta) << " Actual: " << parameters[3] << "\n";}
+       
 
-        // std::cout << "My bond angle calculation: " << theta << " From file: " << bondangle << "\n";
-
-        // std::cout << "Calculated energy: " << BendEnergy(kbend, ideal, theta) << " Actual: " << parameters[3] << std::endl;
+        
 
     }
 
@@ -467,7 +480,7 @@ void CalculateBendEnergy(std::vector<std::array<int,3>> bends, std::vector<Atom>
 }
 
 int main() {
-    std::string atoms_file_path = "test_molecules/01_simple/DESYOP.mol2";
+    std::string atoms_file_path = "test_molecules/01_simple/CYANAM01.mol2";
     std::string force_const = "fconstant_lookup.txt";
 
     std::vector<Atom> atoms = ExtractCoordinates(atoms_file_path);
