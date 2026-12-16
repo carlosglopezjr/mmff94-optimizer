@@ -71,13 +71,52 @@ These structures have been optimized in advance to avoid repeating the computati
 │   ├── rdkit_benchmark.py   # RDKit benchmarking
 │   ├── main.cpp            # Program entry point
 │   └── mmff94.hpp          # Structures and function declarations
+├── figures/                # Benchmarking and optimization plots
 ├── tests/                  # Testing and validation
 ├── Containerfile           # Container configuration
 ├── build.sh                # Build script
 └── run.sh                  # Execution script
 ```
 
-## 5. Current Limitations
+## 5. Results and Benchmarking
+
+The custom C++ implementation was evaluated against RDKit's MMFF94 implementation to assess energy calculation accuracy, molecular geometry optimization, and computational performance.
+
+### 5.1. Potential Energy Validation
+
+Potential energies were calculated for 100 molecules and compared against RDKit. The figure below displays the first 50 molecules from this benchmark. The two implementations generally produced comparable energies, although larger discrepancies were observed for some molecules.
+
+![MMFF94 potential energies calculated using C++ and RDKit](figures/100molecules.png)
+
+To evaluate the sensitivity of the implementation to changes in molecular geometry, six molecules were subjected to random atomic displacements of increasing magnitude. The mean absolute energy difference between the custom implementation and RDKit was calculated for each perturbation magnitude.
+
+![Mean absolute energy error for perturbed molecular geometries](figures/perturbed.png)
+
+The largest absolute energy differences were also examined to identify molecules for which the two implementations disagreed most. These discrepancies highlight areas for further investigation, including force field parameter assignment and individual energy contributions.
+
+![Fifteen molecules with the largest absolute energy errors](figures/15_largesterrors.png)
+
+### 5.2. Molecular Geometry Optimization
+
+Geometry optimization was performed using Steepest Descent (SD), with and without Golden Section Search (GSS) for step-size selection. Forces were estimated using central finite differences of the MMFF94 potential energy.
+
+The optimization reduced potential energy for the selected molecules, with larger reductions observed for DMEOXA01 and FADMIG than for CYANAM01 and DESYOP. The extent of improvement depends on the initial molecular geometry and the optimization procedure.
+
+![Potential energy improvement following geometry optimization](figures/optimization_improvement.png)
+
+### 5.3. Computational Performance
+
+The execution times of Steepest Descent and Steepest Descent with Golden Section Search were compared across six molecules. Steepest Descent alone was faster in the benchmark, reflecting the additional energy evaluations required by the line search.
+
+![Runtime comparison of Steepest Descent and Golden Section Search](figures/runtimecomparison.png)
+
+Runtime was also examined as a function of the number of atoms in each molecule. Larger molecular systems are expected to require more computational work, particularly because of repeated energy evaluations for numerical force calculations and pairwise nonbonded interactions. Analytical gradients and more efficient nonbonded interaction calculations are potential directions for future work.
+
+![Computational runtime as a function of molecular atom count](figures/atomnumber_burden.png)
+
+For additional methodology and discussion, see the [full implementation report](MMFF94ImplementationReport.pdf).
+
+## 6. Current Limitations
 
 The current implementation relies on molecule-specific force field parameters stored in `fconstant_lookup.txt`. Consequently, energy calculations are limited to molecules with available parameters, and optimized energy evaluations are limited to the precomputed structures listed above.
 
