@@ -1,0 +1,28 @@
+@<TRIPOS>MOLECULE
+DESYOP
+    9     8    1     0    0
+SMALL
+USER_CHARGES
+@<TRIPOS>ATOM
+   1 N11          -7.2191     -3.8522     12.5327 N.1      1  UNCH -0.5571
+   2 N21          -8.4367     -5.1939     15.4057 N.3      1  UNCH -0.9000
+   3 C11          -7.8799     -3.9400     13.5150 C.1      1  UNCH  0.4921
+   4 C21          -8.8196     -4.0900     14.6236 C.2      1  UNCH  0.1650
+   5 C31          -9.8564     -3.3235     14.8314 C.2      1  UNCH -0.3000
+   6 H211         -7.9654     -5.9824     14.9845 H        1  UNCH  0.4000
+   7 H221         -9.3066     -5.5037     15.9926 H        1  UNCH  0.4000
+   8 H311        -10.4889     -3.4054     15.6658 H        1  UNCH  0.1500
+   9 H321        -10.0533     -2.4902     14.1284 H        1  UNCH  0.1500
+@<TRIPOS>BOND
+   1    1    3 3 
+   2    2    4 1 
+   3    2    6 1 
+   4    2    7 1 
+   5    3    4 1 
+   6    4    5 2 
+   7    5    8 1 
+   8    5    9 1 
+@<TRIPOS>SUBSTRUCTURE
+   1  UNCH    1
+@<TRIPOS>COMMENT
+COMMENT 2-AMINOPROPENENITRILE (AT 97DEG.K)

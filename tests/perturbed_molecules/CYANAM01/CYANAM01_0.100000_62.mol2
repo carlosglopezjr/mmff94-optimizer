@@ -1,0 +1,20 @@
+@<TRIPOS>MOLECULE
+CYANAM01
+    5     4    1     0    0
+SMALL
+USER_CHARGES
+@<TRIPOS>ATOM
+   1 N1           -8.7423     -3.9606     13.7140 N.3      1  UNCH -0.9660
+   2 N2           -8.8460     -5.1671     15.8519 N.1      1  UNCH -0.5571
+   3 C1           -8.7057     -4.5201     14.8660 C.1      1  UNCH  0.6831
+   4 H1           -8.1154     -4.3734     12.8593 H        1  UNCH  0.4200
+   5 H2           -9.5031     -3.4224     13.1907 H        1  UNCH  0.4200
+@<TRIPOS>BOND
+   1    1    3 1 
+   2    1    4 1 
+   3    1    5 1 
+   4    2    3 3 
+@<TRIPOS>SUBSTRUCTURE
+   1  UNCH    1
+@<TRIPOS>COMMENT
+COMMENT CYANAMIDE (AT 108 DEG.K)

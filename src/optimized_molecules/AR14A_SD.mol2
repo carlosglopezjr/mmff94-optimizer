@@ -1,0 +1,27 @@
+@<TRIPOS>MOLECULE
+AR14A
+    8     8    1     0    0
+SMALL
+USER_CHARGES
+@<TRIPOS>ATOM
+   1 O1            0.0003      0.0000     -0.0076 O.3      1  OXAZ -0.2800
+   2 C2            0.0005      0.0000      1.3540 C.2      1  OXAZ  0.3281
+   3 N3            1.1929      0.0000      1.9122 N.2      1  OXAZ -0.5653
+   4 C4            2.0450      0.0000      0.8351 C.2      1  OXAZ  0.0772
+   5 C5            1.3190      0.0000     -0.3326 C.2      1  OXAZ -0.0100
+   6 H6           -0.9669      0.0000      1.8395 H        1  OXAZ  0.1500
+   7 H7            3.1201      0.0000      0.9572 H        1  OXAZ  0.1500
+   8 H8            1.5583      0.0000     -1.3866 H        1  OXAZ  0.1500
+@<TRIPOS>BOND
+   1    1    5 1 
+   2    1    2 1 
+   3    2    6 1 
+   4    2    3 2 
+   5    3    4 1 
+   6    4    7 1 
+   7    4    5 2 
+   8    5    8 1 
+@<TRIPOS>SUBSTRUCTURE
+   1  OXAZ    1
+@<TRIPOS>COMMENT
+COMMENT OXAZOLE

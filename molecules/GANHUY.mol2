@@ -1,0 +1,29 @@
+@<TRIPOS>MOLECULE
+GANHUY
+    9     9    1     0    0
+SMALL
+USER_CHARGES
+@<TRIPOS>ATOM
+   1 O1       1.7927     1.4765     8.0963 O.2      1  UNCH -0.5700
+   2 O2      -1.2630     0.8437     7.5970 O.2      1  UNCH -0.5700
+   3 O4       1.4278     4.3481     6.5521 O.3      1  UNCH -0.5270
+   4 C1       0.8910     2.0654     7.5583 C.2      1  UNCH  0.6410
+   5 C2      -0.5509     1.7732     7.3194 C.2      1  UNCH  0.6410
+   6 C3      -0.6340     3.0665     6.6457 C.2      1  UNCH -0.2210
+   7 C4       0.6804     3.3534     6.8531 C.2      1  UNCH  0.0060
+   8 H3      -1.4273     3.6225     6.1532 H        1  UNCH  0.1500
+   9 H40      2.3335     4.1792     6.8797 H        1  UNCH  0.4500
+@<TRIPOS>BOND
+   1    1    4 2 
+   2    2    5 2 
+   3    3    7 1 
+   4    3    9 1 
+   5    4    5 1 
+   6    4    7 1 
+   7    5    6 1 
+   8    6    7 2 
+   9    6    8 1 
+@<TRIPOS>SUBSTRUCTURE
+   1  UNCH    1
+@<TRIPOS>COMMENT
+COMMENT 1-HYDROXYCYCLOBUTENE-3,4-DIONE (AT 133 DEG.K, GROWTH REGULA

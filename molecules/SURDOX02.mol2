@@ -1,0 +1,30 @@
+@<TRIPOS>MOLECULE
+SURDOX02
+   10     9    1     0    0
+SMALL
+USER_CHARGES
+@<TRIPOS>ATOM
+   1 S1       4.9022     2.5288     1.4835 S        1  SURD  1.2770
+   2 C1       6.5479     2.5279     2.1508 C.2      1  SURD  0.1430
+   3 N1       7.1781     3.6960     2.3858 N.3      1  SURD -0.8000
+   4 O1       4.3537     1.2552     1.9185 O.2      1  SURD -0.6500
+   5 H1       7.9904     3.7319     2.9887 H        1  SURD  0.3700
+   6 H2       6.6186     4.5496     2.3672 H        1  SURD  0.3700
+   7 O1B      4.3401     3.7831     1.9554 O.2      1  SURD -0.6500
+   8 N1B      7.1907     1.3603     2.3517 N.3      1  SURD -0.8000
+   9 H1B      8.0034     1.3156     2.9534 H        1  SURD  0.3700
+  10 H2B      6.6404     0.5016     2.3081 H        1  SURD  0.3700
+@<TRIPOS>BOND
+   1    1    7 2 
+   2    1    4 2 
+   3    1    2 2 
+   4    2    8 1 
+   5    2    3 1 
+   6    3    6 1 
+   7    3    5 1 
+   8    8   10 1 
+   9    8    9 1 
+@<TRIPOS>SUBSTRUCTURE
+   1  SURD    1
+@<TRIPOS>COMMENT
+COMMENT THIOUREA S,S,-DIOXIDE (AT 110 DEG.K, FULL DATA REFINEMENT)
